@@ -1,0 +1,17 @@
+# installed packages: rebuilt by npm install
+node_modules/
+
+# build output: rebuilt by npm run build
+dist/
+*.tsbuildinfo
+coverage/
+
+# secrets: database URL, API keys
+.env
+.env.*
+!.env.example
+
+# logs and OS junk
+*.log
+.DS_Store
+Thumbs.db
