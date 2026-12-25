@@ -1,4 +1,4 @@
-const OVERS = 10;
+export const OVERS = 1;
 
 const OUTCOMES = [ // weights add up to 100
   { kind: "run", runs: 0, weight: 34 },
@@ -7,7 +7,7 @@ const OUTCOMES = [ // weights add up to 100
   { kind: "run", runs: 4, weight: 11 },
   { kind: "run", runs: 6, weight: 5 },
   { kind: "wide", runs: 1, weight: 3 },
-  { kind: "noball", runs: 1, weight: 1 },
+  { kind: "no-ball", runs: 1, weight: 1 },
   { kind: "wicket", runs: 0, weight: 3 },
 ];
 
@@ -23,14 +23,14 @@ function pick() {
 
 export function applyBall(s: ReturnType<typeof newGame>) {
   const { kind, runs } = pick();
-  const legal = kind !== "wide" && kind !== "noball";
+  const legal = kind !== "wide" && kind !== "no-ball";
   const wicket = kind === "wicket" && !s.freeHit;
-  const position = { innings: s.innings, over: Math.floor(s.legalBalls / 6), ball: (s.legalBalls % 6) + 1 };
+  const position = { inning_no: s.innings, over_no: Math.floor(s.legalBalls / 6) + 1, ball_no: (s.legalBalls % 6) + 1, free_hit: s.freeHit };
 
   s.runs += runs;
   if (wicket) s.wickets++;
   if (legal) s.legalBalls++;
-  if (kind === "noball") s.freeHit = true;
+  if (kind === "no-ball") s.freeHit = true;
   else if (legal) s.freeHit = false;
 
   const ball = { ...position, kind, runs, wicket, score: { runs: s.runs, wickets: s.wickets, target: s.target } };

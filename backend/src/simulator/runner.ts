@@ -1,9 +1,10 @@
+import saveMatch, { type ball } from "../utils/saveMatch.js";
 import { applyBall, newGame } from "./engine.js";
 
 let state = newGame();
 let seq = 0;          // never resets
 let startSeq = 1;     // first seq of the current game
-let balls: { seq: number }[] = [];
+let balls: ball[] = [];
 let gameOver = false;
 
 export function replay(since: number) {
@@ -14,6 +15,7 @@ export function replay(since: number) {
 export function startSimulator(broadcast: (msg: object) => void) {
   setInterval(() => {
     if (gameOver) {
+      saveMatch('demo', startSeq, seq, balls);
       state = newGame();
       balls = [];
       startSeq = seq + 1;
