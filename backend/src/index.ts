@@ -2,17 +2,18 @@ import express from "express";
 import cors from "cors";
 
 import { createHub } from "./websocket/hub.js";
-import { replay, startSimulator } from "./simulator/runner.js";
+import { simulator } from "./simulator/simulator.js";
 import userRoutes from "./routes/user.route.js";
 import matchRoutes from "./routes/match.route.js";
 
 const app = express();
 
-const server = app.listen(3000);
-const broadcast = createHub(server, replay);
-startSimulator(broadcast);
-
 app.use(express.json());
 app.use(cors({credentials : true}))
+
+const server = app.listen(3000);
 userRoutes(app);
-matchRoutes(app)
+matchRoutes(app);
+
+const broadcast = createHub(server, simulator.replay.bind(simulator));
+simulator.startSimulator(broadcast);

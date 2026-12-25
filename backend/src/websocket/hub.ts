@@ -1,19 +1,42 @@
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 
-export function createHub(server: Server, replay: (since: number) => object[]) {
-  const wss = new WebSocketServer({ server, path: "/ws" });
+export function createHub(server: Server, replay: (since: number) => Promise<object[]>) {
 
-  wss.on("connection", (socket, req) => {
+  const wss = new WebSocketServer({ server, path: "/ws" });
+  const ready = new WeakSet<WebSocket>();
+
+  wss.on("connection", async (socket, req) => {
     const params = new URL(req.url ?? "", "http://localhost").searchParams;
-    if (params.get("matchId") !== "demo") return socket.close(1008, "unknown match");
-    for (const msg of replay(Number(params.get("since")) || 0)) socket.send(JSON.stringify(msg));
+    const matchId = params.get("matchId");
+    const since = Number(params.get("since"));
+
+    socket.on("error", console.error);
+
+    if (matchId != "demo") 
+      return socket.close(1008, "unknown match");
+
+    if(!Number.isInteger(since) || since < 0)
+      return socket.close(1008, "Invalid 'Since'");
+
+    try { 
+      for (const msg of await replay(since)) 
+        socket.send(JSON.stringify(msg));
+
+      ready.add(socket);
+    } 
+    catch (error) {
+      console.error(error);
+      socket.close(1011, "replay failed");
+    }
+
   });
 
   return (msg: object) => {
     const data = JSON.stringify(msg);
     for (const client of wss.clients) {
-      if (client.readyState === WebSocket.OPEN) client.send(data);
+      if (ready.has(client) && client.readyState === WebSocket.OPEN) 
+        client.send(data);
     }
   };
 }

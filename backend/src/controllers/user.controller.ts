@@ -3,6 +3,7 @@ import getTokenSecret from "../utils/tokenSecret.js";
 import sql from "../config/dbConfig.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
+import { simulator } from "../simulator/simulator.js";
 
 export const userAuthentication = {
 
@@ -93,12 +94,24 @@ export const userAuthentication = {
 
 };
 
-export const userActions = {
+export const adminActions = {
 
   simulate: function (req: Request, res: Response){
     const {id: matchId} = req.params;
+    const overs = Number(req.query.overs) || 10;
+
     if(matchId !== "demo")
-      return res.status(401).send({message: "No such match exist"});
+      return res.status(404).send({message: "No such match exist"});
+
+    if(!Number.isInteger(overs) || overs <= 0)
+      return res.status(400).send({message: "Invalid Overs"});
+
+    if(simulator.gameOver || simulator.balls.length <= 0)
+      return res.status(409).send({message: "Try again in a moment"});
+
+    simulator.overs = overs;
+    simulator.endMatch();
+    
     res.status(200).send({message: "Simulation Successful"});
   },
 

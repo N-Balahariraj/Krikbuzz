@@ -1,0 +1,114 @@
+import type { ball, match } from "./store.js";
+
+import { newMatch, newBall, pick } from "./store.js";
+import saveMatch from "./saveMatch.js";
+import sql from "../config/dbConfig.js";
+
+
+class Simulator{
+    startSeq: number;     
+    seq: number;         
+    overs: number;
+    liveMatch: match;
+    balls: ball[];
+    
+    constructor(startSeq: number, seq: number, overs: number){
+        this.startSeq = startSeq || 1;
+        this.seq = seq || 0;
+        this.overs = overs;
+        this.liveMatch = newMatch(overs);
+        this.balls = [];
+    }
+    
+    free_hit: boolean = false;
+    legal_balls: number = 0;
+    inning_no: number = 1;
+    gameOver: boolean = false;
+
+    private applyBall () {
+      let ball: ball = newBall()
+      const { kind, runs } = pick();
+      const legal = kind !== "wide" && kind !== "no-ball";
+      const wicket = kind === "wicket" && !this.free_hit;
+    
+      if(this.inning_no == 1){
+        this.liveMatch.inning_1_runs += runs;
+        if(wicket) this.liveMatch.inning_1_wickets += 1;
+      }
+      else{
+        this.liveMatch.inning_2_runs += runs;
+        if(wicket) this.liveMatch.inning_2_wickets += 1;
+      }
+      
+        this.balls.push({ 
+          ...ball,
+          seq: ++this.seq, 
+          match_id: this.liveMatch.id + this.startSeq,
+          inning_no: this.inning_no, 
+          over_no: Math.floor(this.legal_balls / 6) + 1, 
+          ball_no: (this.legal_balls % 6) + 1, 
+          runs,
+          kind, 
+          free_hit: this.free_hit  
+        });
+
+      if (legal){ 
+        this.legal_balls++;
+        this.free_hit = false;
+      }
+      else if (kind === "no-ball") this.free_hit = true;
+    
+      const {total_overs, inning_1_wickets, inning_1_runs, target, inning_2_wickets, inning_2_runs} = this.liveMatch
+      const inning1Done = this.inning_no === 1 && (inning_1_wickets === 10 || this.legal_balls === total_overs * 6);
+      const inning2Done = this.inning_no === 2 && (inning_2_wickets === 10 || this.legal_balls === total_overs * 6 || inning_2_runs >= target);
+
+      if(inning1Done){
+        this.free_hit = false;
+        this.legal_balls = 0;
+        this.inning_no = 2;
+        this.liveMatch.target = inning_1_runs + 1;
+      }
+      if (inning2Done) this.endMatch();
+    }
+
+    endMatch(){
+        this.free_hit = false;
+        this.legal_balls = 0;
+        this.inning_no = 1;
+        this.gameOver = true;
+        this.liveMatch.id += this.startSeq;
+        this.liveMatch.status = 'dead';
+        this.liveMatch.last_seq = this.seq;
+    }
+    
+    async replay(since: number) {
+        const dead = await sql`SELECT * FROM Balls WHERE seq > ${since} ORDER BY seq`;
+        const live = this.balls.filter((b) => b.seq > since);
+        return [...dead, ...live].map((b) => ({ type: "ball", ...b, match_id: "demo" }));
+    }
+    
+    startSimulator (broadcast: (msg: object) => void) {
+      setInterval(() => {
+        if (this.gameOver) {
+          saveMatch(this.liveMatch, this.balls);
+          this.liveMatch = newMatch(this.overs);
+          this.balls = [];
+          this.gameOver = false;
+          this.startSeq = this.seq + 1;
+        }
+
+        this.applyBall();
+        const ball = {
+            type: 'ball', 
+            ...(this.balls[this.balls.length - 1]), 
+            match_id: 'demo'
+        };
+        broadcast(ball);
+      }, 2500); 
+    }
+}
+
+const rows = await sql`SELECT MAX(last_seq) as prev_seq FROM Matches`;
+const prev_seq = Number(rows[0]?.prev_seq ?? 0);
+
+export const simulator = new Simulator(prev_seq+1, prev_seq, 10); 

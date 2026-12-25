@@ -1,11 +1,13 @@
 import type { Request, Response } from "express"
 import sql from "../config/dbConfig.js"
+import { simulator } from "../simulator/simulator.js";
 
 export const matchActions = {
     fetchAllMatches: async function(req: Request, res: Response){
         try{
-            const matches = await sql`SELECT * FROM Matches`;
-            res.status(200).send({matches})
+            const dead = await sql`SELECT * FROM Matches`;
+            const live = simulator.liveMatch;
+            res.status(200).send({matches: [...dead, live]})
         }
         catch(err){
             console.error(err);
@@ -17,12 +19,21 @@ export const matchActions = {
         const matchId = req.params.id;
         const seq: number = Number(req.query.since) || 0;
 
+        if(matchId !== 'demo')
+            return res.status(400).send({message: "No such match exist"});
+
         try{
-            const balls = await sql`
+            const dead = await sql`
                 SELECT * FROM Balls
-                WHERE match_id = ${matchId} AND seq > ${seq}
+                WHERE seq > ${seq}
                 ORDER BY seq ASC
             `;
+            const live = simulator.balls;
+            const balls = [...dead, ...live].map((b)=>({
+                type: 'ball', 
+                ...b, 
+                match_id: 'demo'
+            }));
             res.status(200).send({balls});
         }
         catch(err){
