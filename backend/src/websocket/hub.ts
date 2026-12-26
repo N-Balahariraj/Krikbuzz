@@ -1,6 +1,8 @@
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 
+export let broadcast: (msg: object) => void = () => {};
+
 export function createHub(server: Server, replay: (since: number) => Promise<object[]>) {
 
   const wss = new WebSocketServer({ server, path: "/ws" });
@@ -32,11 +34,13 @@ export function createHub(server: Server, replay: (since: number) => Promise<obj
 
   });
 
-  return (msg: object) => {
+  broadcast = (msg: object) => {
     const data = JSON.stringify(msg);
     for (const client of wss.clients) {
       if (ready.has(client) && client.readyState === WebSocket.OPEN) 
         client.send(data);
     }
   };
+
+  return broadcast
 }

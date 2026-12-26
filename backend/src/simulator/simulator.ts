@@ -3,6 +3,7 @@ import type { ball, match } from "./store.js";
 import { newMatch, newBall, pick } from "./store.js";
 import saveMatch, { clearLiveMatch, getLastSeq, scoreOver } from "./matchRepository.js";
 import sql from "../config/dbConfig.js";
+import { commentate } from "../ai/commentry.js";
 
 class Simulator{
     startSeq: number;     
@@ -130,6 +131,7 @@ class Simulator{
             match_id: 'demo'
         };
         broadcast(ball);
+        commentate(this.balls.at(-1)!, broadcast)
       }, 2500); 
     }
 }

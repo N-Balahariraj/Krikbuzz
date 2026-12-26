@@ -1,7 +1,11 @@
 import type { Request, Response } from "express"
+import { buildFacts, type ball, type match } from "../simulator/store.js";
 import sql from "../config/dbConfig.js"
 import { simulator } from "../simulator/simulator.js";
 import postgres from "postgres";
+import isAbusive from "../ai/moderation.js";
+import { broadcast } from "../websocket/hub.js";
+import askMatch from "../ai/askMatch.js";
 
 export const matchActions = {
     fetchAllMatches: async function(req: Request, res: Response){
@@ -96,6 +100,69 @@ export const matchActions = {
               }
               console.error(error);
               res.status(500).send({message: "prediction not registered"});
+        }
+    },
+
+    storeChat: async function(req:Request, res:Response){
+        const match_id = req.params.id;
+        const user_id = req.user.id;
+        const {text: chat} = req.body;
+
+        if(match_id !== "demo"){
+            return res.status(400).send({message: "Expired match"});
+        }
+
+        if(typeof chat !== "string" || !chat.trim() || chat.trim().length > 500){
+            return res.status(400).send({message: "Empty chat"});
+        }
+
+        const abusive = await isAbusive(chat);
+
+        if(abusive){
+            return res.status(422).send({message: "Abusive words found"});
+        }
+
+        try {
+            const storedChat = await sql`
+                INSERT INTO Chats ${sql({match_id, user_id, chat})}
+                RETURNING *
+            `;
+            broadcast({type: "chat", ...storedChat[0]})
+            res.status(201).send({message: "Chat stored"});
+        } 
+        catch (error) {
+            console.error(error);
+            res.status(500).send({message: "Server error"});
+        }
+    },
+
+    askAboutMatch: async function(req: Request, res: Response){
+        const id = req.params.id;
+        const { question } = req.body;
+
+        if(typeof question !== "string" || !question.trim() || question.length > 300){
+            return res.status(400).send({message: "Invalid question"});
+        }
+
+        try {
+            // Live match: read from memory
+            let match: match = simulator.liveMatch;
+            let balls: ball[] = simulator.balls;
+
+            // Finished match: read from the database
+            if(typeof id === "string" && id !== "demo"){
+                [match] = await sql`SELECT * FROM Matches WHERE id = ${id}`;
+                if(!match) 
+                    return res.status(404).send({message: "Match not found"});
+                balls = await sql`SELECT * FROM Balls WHERE match_id = ${id} ORDER BY seq`;
+            }
+            const facts = buildFacts(match, balls);
+            const answer = await askMatch(question, facts);
+            res.status(200).send({answer});
+        }
+        catch (error) {
+            console.error(error);
+            res.status(503).send({message: "Could not answer right now"});
         }
     }
 

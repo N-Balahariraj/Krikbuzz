@@ -18,6 +18,10 @@ export default async function saveMatch(
                SET match_id = ${matchesData.id}
                WHERE match_id = 'demo'
       `;
+      await tx`UPDATE Chats 
+               SET match_id = ${matchesData.id}
+               WHERE match_id = 'demo'
+      `;
     });
   } 
   catch (error) {
@@ -32,7 +36,7 @@ export async function clearLiveMatch(){
     await sql.begin(async (tx)=>{
       await tx`DELETE FROM Predictions WHERE match_id = 'demo'`;
       await tx`DELETE FROM Leaderboards WHERE match_id = 'demo'`;
-      // await tx`DELETE FROM Chats WHERE match_id = 'demo'`;
+      await tx`DELETE FROM Chats WHERE match_id = 'demo'`;
     });
   } 
   catch (error) {
