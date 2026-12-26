@@ -1,9 +1,8 @@
 import type { ball, match } from "./store.js";
 
 import { newMatch, newBall, pick } from "./store.js";
-import saveMatch from "./saveMatch.js";
+import saveMatch, { clearLiveMatch, getLastSeq, scoreOver } from "./matchRepository.js";
 import sql from "../config/dbConfig.js";
-
 
 class Simulator{
     startSeq: number;     
@@ -23,6 +22,7 @@ class Simulator{
     free_hit: boolean = false;
     legal_balls: number = 0;
     inning_no: number = 1;
+    overSum: number = 0;
     gameOver: boolean = false;
 
     private applyBall () {
@@ -57,10 +57,23 @@ class Simulator{
         this.free_hit = false;
       }
       else if (kind === "no-ball") this.free_hit = true;
-    
+      
       const {total_overs, inning_1_wickets, inning_1_runs, target, inning_2_wickets, inning_2_runs} = this.liveMatch
       const inning1Done = this.inning_no === 1 && (inning_1_wickets === 10 || this.legal_balls === total_overs * 6);
       const inning2Done = this.inning_no === 2 && (inning_2_wickets === 10 || this.legal_balls === total_overs * 6 || inning_2_runs >= target);
+      
+      this.overSum += runs;
+      const lastBall = this.balls.at(-1);
+      const overEnd = legal && this.legal_balls % 6 === 0;
+      if(lastBall && (overEnd || inning1Done || inning2Done)){
+        let bucket = "6-10";
+        if(this.overSum >= 0 && this.overSum <= 5)
+            bucket = "0-5";
+        else if(this.overSum > 10)
+            bucket = "11+";
+        scoreOver(this.inning_no, lastBall.over_no, bucket)
+        this.overSum = 0;
+     }
 
       if(inning1Done){
         this.free_hit = false;
@@ -69,6 +82,19 @@ class Simulator{
         this.liveMatch.target = inning_1_runs + 1;
       }
       if (inning2Done) this.endMatch();
+    }
+
+    nextOver(): { innings: number; over: number } | null {
+        const last = this.balls.at(-1);
+
+        // nothing bowled yet
+        if (!last) return { innings: 1, over: 1 };
+
+        const inningsDone = this.inning_no !== last.inning_no || last.over_no === this.liveMatch.total_overs;
+
+        if (!inningsDone) return { innings: last.inning_no, over: last.over_no + 1 };
+
+        return last.inning_no === 1 ? { innings: 2, over: 1 } : null;
     }
 
     endMatch(){
@@ -100,7 +126,7 @@ class Simulator{
         this.applyBall();
         const ball = {
             type: 'ball', 
-            ...(this.balls[this.balls.length - 1]), 
+            ...(this.balls.at(-1)), 
             match_id: 'demo'
         };
         broadcast(ball);
@@ -108,7 +134,10 @@ class Simulator{
     }
 }
 
-const rows = await sql`SELECT MAX(last_seq) as prev_seq FROM Matches`;
-const prev_seq = Number(rows[0]?.prev_seq ?? 0);
+// Clear the cache, after server restart
+await clearLiveMatch();
 
-export const simulator = new Simulator(prev_seq+1, prev_seq, 10); 
+// Continue the seq from last match, after server restart
+const last_seq = await getLastSeq();
+
+export const simulator = new Simulator(last_seq+1, last_seq, 10); 
