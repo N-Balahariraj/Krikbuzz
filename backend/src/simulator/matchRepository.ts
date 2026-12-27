@@ -22,6 +22,9 @@ export default async function saveMatch(
                SET match_id = ${matchesData.id}
                WHERE match_id = 'demo'
       `;
+      await tx`DELETE FROM Balls 
+               WHERE seq <= ${matchesData.last_seq - 5000}
+       `;
     });
   } 
   catch (error) {

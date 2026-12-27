@@ -2,11 +2,14 @@ import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 
 export let broadcast: (msg: object) => void = () => {};
+export let hasViewers: () => boolean;
 
 export function createHub(server: Server, replay: (since: number) => Promise<object[]>) {
 
   const wss = new WebSocketServer({ server, path: "/ws" });
   const ready = new WeakSet<WebSocket>();
+
+  hasViewers = () => wss.clients.size > 0;
 
   wss.on("connection", async (socket, req) => {
     const params = new URL(req.url ?? "", "http://localhost").searchParams;

@@ -1,5 +1,6 @@
 import { askGemini, COMMENTARY_MODELS } from "../config/gemini.js";
 import type { ball } from "../simulator/store.js";
+import { hasViewers } from "../websocket/hub.js";
 
 // A ready-made line for any ball. No AI, so it can't fail.
 function templateLine(b: ball): string {
@@ -24,7 +25,7 @@ export function commentate(b: ball, broadcast: (msg: object) => void): void {
         (b.kind === "run" && (b.runs === 4 || b.runs === 6)) ||
         (b.kind === "wicket" && !b.free_hit);
 
-    if (!bigMoment) return send(templateLine(b));
+    if (!bigMoment || !hasViewers()) return send(templateLine(b));
 
     const event = b.kind === "wicket" ? "a wicket" : `a ${b.runs === 4 ? "four" : "six"}`;
     const prompt = `Write one short, lively cricket commentary line.
