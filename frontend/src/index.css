@@ -200,6 +200,11 @@ button:disabled { cursor: not-allowed; }
 .versus { color: var(--soft-text); font: 500 12px/1 ui-sans-serif, sans-serif; }
 .innings-line { color: var(--muted); font-size: 12px; text-align: center; margin-bottom: 14px; }
 .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ball-strip { height: 54px; flex-shrink: 0; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-soft); backdrop-filter: blur(12px); }
+.ball-strip ol { display: flex; gap: 8px; height: 100%; margin: 0; padding: 0 10px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.ball-strip ol::-webkit-scrollbar { display: none; }
+.ball-strip li { display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 0 0 32px; font-size: 12px; }
+.ball-strip small { color: var(--muted); font-size: 9px; }
 .stat-card { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 9px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-soft); }
 .stat-card span { color: var(--muted); font-size: 10px; }
 .stat-card strong { margin-top: 5px; font: 700 14px/1 ui-sans-serif, sans-serif; }
@@ -235,6 +240,7 @@ button:disabled { cursor: not-allowed; }
 .prediction-options button { width: 100%; height: min(64px, 100%); min-width: 0; min-height: 0; aspect-ratio: 1.55; align-self: center; padding: 0 4px; border: 1px solid var(--border); border-radius: 14px; background: rgba(255, 255, 255, .04); color: var(--muted); font: 700 14px/1 ui-sans-serif, sans-serif; transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease; }
 .prediction-options button:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--border-strong); color: var(--text); }
 .prediction-options button.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 20px var(--accent-wash); }
+.prediction-status { min-height: 16px; margin: 4px 0; color: var(--muted); font-size: 11px; text-align: center; }
 
 /* ConversationCard */
 .conversation-card { display: flex; flex-direction: column; padding: 18px 14px 14px; }

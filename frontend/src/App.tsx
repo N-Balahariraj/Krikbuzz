@@ -6,7 +6,10 @@ import { LeaderboardPredictionCard } from '@/components/LeaderboardPredictionCar
 import { MatchOverview } from '@/components/MatchOverview';
 import { MobilePanelModal } from '@/components/MobilePanelModal';
 import { initialAsk, initialChat, simulatedAnswer, themeOrder } from '@/data/cricket';
-import type { ChatKind, Message, Mode, MobilePanel, ThemeName } from '@/types/cricket';
+import type { ChatKind, Message, Mode, MobilePanel, ThemeName, User, Commentary } from '@/types/cricket';
+import { api, clearSession, getToken, saveSession } from '@/api';
+import { useLiveMatch } from '@/hooks/useLiveMatch';
+import { usePredictions } from './hooks/usePredictions';
 
 function getStoredTheme(): ThemeName {
   if (typeof window === 'undefined') return 'mint';
@@ -27,9 +30,6 @@ function App() {
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authError, setAuthError] = useState('');
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
-  const [commentaryIndex, setCommentaryIndex] = useState(0);
-  const [predictionProgress, setPredictionProgress] = useState(0);
-  const [prediction, setPrediction] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Message[]>(initialChat);
   const [askMessages, setAskMessages] = useState<Message[]>(initialAsk);
   const [chatInput, setChatInput] = useState('');
@@ -37,18 +37,13 @@ function App() {
   const [chatSeconds, setChatSeconds] = useState(30);
   const [askSeconds, setAskSeconds] = useState(30);
   const touchStart = useRef<number | null>(null);
+  const live = useLiveMatch();
+  const game = usePredictions(live.balls, live.totalOvers, isAuthenticated);
 
   useEffect(() => {
     window.localStorage.setItem('krikbuzz-theme', theme);
     window.localStorage.setItem('krikbuzz-mode', mode);
   }, [theme, mode]);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setPredictionProgress((current) => Math.min(current + 100 / 150, 100));
-    }, 100);
-    return () => window.clearInterval(interval);
-  }, []);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -93,7 +88,7 @@ function App() {
     if (Math.abs(event.deltaY) > 2) cycleTheme(event.deltaY > 0 ? 1 : -1);
   };
 
-  const handleAuthSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleAuthSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email') ?? '').trim();
@@ -103,9 +98,17 @@ function App() {
       setAuthError('Please complete every field to continue.');
       return;
     }
-    setAuthError('');
-    setIsAuthenticated(true);
-    setAuthOpen(false);
+    try {
+      const path = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
+      const body = authMode === 'signup' ? { name, email, password } : { email, password };
+      const { token, user } = await api<{ token: string; user: User }>(path, body);
+      saveSession(token, user);          // only reached if the server said OK
+      setIsAuthenticated(true);
+      setAuthOpen(false);
+    } 
+    catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Something went wrong');
+    }
   };
 
   const sendMessage = (kind: ChatKind) => {
@@ -134,24 +137,25 @@ function App() {
     <div className="app-root" data-theme={theme} data-mode={mode}>
       <div className="dashboard-shell">
         <aside className="left-column">
-          <LeaderboardPredictionCard prediction={prediction} progress={predictionProgress} onSelect={setPrediction} />
+          <LeaderboardPredictionCard game={game} />
         </aside>
 
         <main className="center-column">
           <MatchOverview
             mode={mode}
+            live={live}
             isAuthenticated={isAuthenticated}
-            commentaryIndex={commentaryIndex}
             onThemePointerDown={handleThemePointerDown}
             onThemePointerUp={handleThemePointerUp}
             onThemeWheel={handleThemeWheel}
-            onCommentaryPrevious={() => setCommentaryIndex((current) => (current + 2) % 3)}
-            onCommentaryNext={() => setCommentaryIndex((current) => (current + 1) % 3)}
-            onCommentarySelect={setCommentaryIndex}
-            onAccountClick={() => isAuthenticated ? setIsAuthenticated(false) : setAuthOpen(true)}
+            onAccountClick={() => {
+              if (!isAuthenticated) return setAuthOpen(true);
+              clearSession();
+              setIsAuthenticated(false);
+            }}
           />
           <div className="mobile-leaderboard-slot">
-            <LeaderboardPredictionCard prediction={prediction} progress={predictionProgress} onSelect={setPrediction} mobile onExpand={() => setMobilePanel('leaderboard')} />
+            <LeaderboardPredictionCard game={game} mobile onExpand={() => setMobilePanel('leaderboard')} />
           </div>
         </main>
 
@@ -165,7 +169,7 @@ function App() {
 
       {mobilePanel && (
         <MobilePanelModal onClose={closePanels}>
-          {mobilePanel === 'leaderboard' && <LeaderboardPredictionCard expanded prediction={prediction} progress={predictionProgress} onSelect={setPrediction} />}
+          {mobilePanel === 'leaderboard' && <LeaderboardPredictionCard game={game} expanded/>}
           {mobilePanel === 'chat' && <ConversationCard kind="chat" messages={chatMessages} value={chatInput} seconds={chatSeconds} onChange={setChatInput} onSubmit={handleComposerSubmit} expanded />}
           {mobilePanel === 'ask' && <ConversationCard kind="ask" messages={askMessages} value={askInput} seconds={askSeconds} onChange={setAskInput} onSubmit={handleComposerSubmit} expanded />}
         </MobilePanelModal>
