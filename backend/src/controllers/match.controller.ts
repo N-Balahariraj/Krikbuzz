@@ -10,7 +10,7 @@ import askMatch from "../ai/askMatch.js";
 export const matchActions = {
     fetchAllMatches: async function(req: Request, res: Response){
         try{
-            const dead = await sql`SELECT * FROM Matches`;
+            const dead = await sql`SELECT * FROM Matches WHERE id <> 'demo'`;
             const live = simulator.liveMatch;
             res.status(200).send({matches: [...dead, live]})
         }
@@ -33,7 +33,7 @@ export const matchActions = {
                 WHERE seq > ${seq}
                 ORDER BY seq ASC
             `;
-            const live = simulator.balls;
+            const live = simulator.balls.filter((b)=> b.seq > seq);
             const balls = [...dead, ...live].map((b)=>({
                 type: 'ball', 
                 ...b, 
@@ -55,7 +55,7 @@ export const matchActions = {
                 SELECT 
                     (ROW_NUMBER() OVER (ORDER BY l.points DESC, u.name, u.id))::int AS s_no,
                     (RANK() OVER (ORDER BY l.points DESC))::int AS rank,
-                    u.name,l.points 
+                    u.name,l.points,u.id AS user_id 
                 FROM Leaderboards l JOIN Users u
                     ON l.user_id = u.id
                 WHERE l.match_id = ${match_id}
