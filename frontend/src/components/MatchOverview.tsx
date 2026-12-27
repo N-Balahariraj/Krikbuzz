@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { Mode, Ball } from '@/types/cricket';
 import { useLiveMatch } from '@/hooks/useLiveMatch';
+import { NotifyButton } from './NotifyButton';
 
 type MatchOverviewProps = {
   mode: Mode;
@@ -64,6 +65,7 @@ export function MatchOverview({
           >
             {mode === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          {isAuthenticated && <NotifyButton />}
           <button className="icon-button profile-button" type="button" aria-label={isAuthenticated ? 'Log out' : 'Open account'} onClick={onAccountClick}>
             {isAuthenticated ? <LogOut size={17} /> : <CircleUserRound size={18} />}
           </button>

@@ -1,4 +1,5 @@
 import type { ball, match } from "./store.js";
+import { notifyWicket } from "./push.js";
 
 import { newMatch, newBall, pick } from "./store.js";
 import saveMatch, { clearLiveMatch, getLastSeq, scoreOver } from "./matchRepository.js";
@@ -130,8 +131,11 @@ class Simulator{
             ...(this.balls.at(-1)), 
             match_id: 'demo'
         };
+        const lastBall = this.balls.at(-1)!;
+        if (lastBall.kind === 'wicket' && !lastBall.free_hit) 
+          notifyWicket(`Wicket! Over ${lastBall.over_no}.${lastBall.ball_no}`);
         broadcast(ball);
-        commentate(this.balls.at(-1)!, broadcast)
+        commentate(lastBall, broadcast)
       }, 2500); 
     }
 }

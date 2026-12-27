@@ -6,6 +6,7 @@ import { simulator } from "./simulator/simulator.js";
 import userRoutes from "./routes/user.route.js";
 import matchRoutes from "./routes/match.route.js";
 import healthRoute from "./routes/health.route.js";
+import pushRoute from "./routes/push.route.js";
 
 const app = express();
 
@@ -16,6 +17,7 @@ const server = app.listen(3000);
 userRoutes(app);
 matchRoutes(app);
 healthRoute(app);
+pushRoute(app);
 
 const broadcast = createHub(server, simulator.replay.bind(simulator));
 simulator.startSimulator(broadcast);

@@ -1,0 +1,1 @@
+CREATE TABLE PushSubscriptions (endpoint text PRIMARY KEY, subscription text NOT NULL);
