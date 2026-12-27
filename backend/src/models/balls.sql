@@ -2,7 +2,7 @@
 CREATE TABLE Balls(
     Seq INTEGER PRIMARY KEY,
     match_id TEXT NOT NULL REFERENCES Matches(id),
-    innings INTEGER NOT NULL DEFAULT 1,
+    inning_no INTEGER NOT NULL DEFAULT 1,
     over_no INTEGER NOT NULL,
     ball_no INTEGER NOT NULL,
     runs INTEGER NOT NULL,

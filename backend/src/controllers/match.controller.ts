@@ -127,7 +127,7 @@ export const matchActions = {
                 INSERT INTO Chats ${sql({match_id, user_id, chat})}
                 RETURNING *
             `;
-            broadcast({type: "chat", ...storedChat[0]})
+            broadcast({type: "chat", ...storedChat[0], name: req.user.name})
             res.status(201).send({message: "Chat stored"});
         } 
         catch (error) {
