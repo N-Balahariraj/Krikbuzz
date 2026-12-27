@@ -2,8 +2,45 @@
  
 A mobile-first, real-time match centre for a simulated cricket match, with next-over predictions, a leaderboard, moderated fan chat, AI commentary and “Ask the match”.
  
-**Live app:** <frontend URL> · **API:** <Render URL>
- 
+## Live demo
+
+| | URL |
+| --- | --- |
+| Web app (Netlify) | https://krikbuzz-bhr.netlify.app |
+| API (Render) | https://krikbuzz-yiz0.onrender.com |
+| Health check | https://krikbuzz-yiz0.onrender.com/api/health |
+
+The API runs on Render. If it has been idle, the first request can take up to a minute.
+
+## Test users
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@mail.com` | `admin` |
+| Fan | `test1@gmail.com` | `tester1` |
+| Fan | `test2@gmail.com` | `tester2` |
+
+These are demo accounts for evaluation only.
+
+## How to try it
+
+1. Open the web app and log in as `test1@gmail.com`. The live match is already running.
+2. Pick a bucket for the next over. Points appear on the leaderboard when that over ends.
+3. Log in as `test2@gmail.com` in a private window and chat between the two. Six quick messages show the rate limit.
+4. In “Ask Match”, try “What is the score?”.
+5. Click the bell and allow notifications to get wicket alerts. Click it again to turn them off.
+6. Restart the match as admin (API only):
+
+```bash
+# log in and copy "token" from the response
+curl -X POST https://krikbuzz-yiz0.onrender.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@mail.com","password":"admin"}'
+
+curl -X POST "https://krikbuzz-yiz0.onrender.com/api/matches/demo/simulate?overs=5" \
+  -H "Authorization: Bearer PASTE_TOKEN"
+```
+
 ## Features
  
 **Match centre**
@@ -18,7 +55,7 @@ A mobile-first, real-time match centre for a simulated cricket match, with next-
 - Next-over predictions (`0-5`, `6-10`, `11+`) with an over-progress bar and a per-match leaderboard showing your rank and points
 - Live chat with word-list and AI moderation, limited to 5 messages per 10 s with a countdown ring
 - “Ask the match”, answered from computed match facts
-- Web Push notifications for wickets (bell button)
+- Web Push notifications for wickets; the bell button turns them on and off
 - Login prompts over predictions, chat and Ask for guests
  
 **Interface**
@@ -40,7 +77,7 @@ A mobile-first, real-time match centre for a simulated cricket match, with next-
 | Backend | Node, Express 5, `ws`, TypeScript |
 | Notifications | Web Push (`web-push`), service worker |
 | Database | Supabase Postgres (`postgres` client) |
-| Hosting | Render (backend) |
+| Hosting | Netlify (frontend), Render (backend), Supabase (database) |
 | AI | Gemini (commentary, moderation), Groq (Ask) |
  
 ## Setup
@@ -99,7 +136,7 @@ VITE_VAPID_PUBLIC_KEY=...                 # same public key as the backend
 ### Deploying
  
 - **Backend (Render):** root `backend`, build `npm install && npm run build`, start `npm start`. Add the backend variables. Use the Supabase **Session pooler** connection string, since Render has no outbound IPv6.
-- **Frontend:** root `frontend`, build `npm run build`, output `dist`. Add both `VITE_` variables before building.
+- **Frontend (Netlify):** base directory `frontend`, build `npm run build`, publish directory `frontend/dist`. Add both `VITE_` variables before building.
 - Don't run a local backend against the production database: startup clears live predictions, points and chat.
  
 ### Admin user
@@ -149,4 +186,3 @@ npx wscat -c "ws://localhost:3000/ws?matchId=demo&since=0"
 ```
  
 See [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions and known limitations.
- 
