@@ -14,6 +14,12 @@ export function NotifyButton() {
 
   const enable = async () => {
     try {
+        if (on) {
+            const registration = await navigator.serviceWorker.getRegistration();
+            const current = await registration?.pushManager.getSubscription();
+            await current?.unsubscribe();
+            return setOn(false);
+        }
       if (!('PushManager' in window)) return alert('Notifications are not supported here');
       if (await Notification.requestPermission() !== 'granted') return alert('Notifications are blocked in your browser settings');
       await navigator.serviceWorker.register('/sw.js');
@@ -21,12 +27,13 @@ export function NotifyButton() {
       const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY });
       await api('/api/push/subscribe', subscription.toJSON());
       setOn(true);
-    } catch (error) {
+    } 
+    catch (error) {
       alert((error as Error).message);
     }
   };
 
-  const label = on ? 'Wicket alerts on' : 'Notify me on wickets';
+  const label = on ? 'Turn off wicket alerts' : 'Notify me on wickets';
   return (
     <button type="button" className="icon-button" aria-label={label} title={label} onClick={enable}>
       {on ? <BellRing size={17} /> : <Bell size={17} />}
