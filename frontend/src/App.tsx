@@ -5,11 +5,12 @@ import { ConversationCard } from '@/components/ConversationCard';
 import { LeaderboardPredictionCard } from '@/components/LeaderboardPredictionCard';
 import { MatchOverview } from '@/components/MatchOverview';
 import { MobilePanelModal } from '@/components/MobilePanelModal';
-import { initialAsk, initialChat, simulatedAnswer, themeOrder } from '@/data/cricket';
-import type { ChatKind, Message, Mode, MobilePanel, ThemeName, User, Commentary } from '@/types/cricket';
+import { themeOrder } from '@/data/cricket';
+import type { Mode, MobilePanel, ThemeName, User } from '@/types/cricket';
 import { api, clearSession, getToken, saveSession } from '@/api';
 import { useLiveMatch } from '@/hooks/useLiveMatch';
 import { usePredictions } from './hooks/usePredictions';
+import { useConversations } from './hooks/useConversations';
 
 function getStoredTheme(): ThemeName {
   if (typeof window === 'undefined') return 'mint';
@@ -25,33 +26,20 @@ function getStoredMode(): Mode {
 function App() {
   const [theme, setTheme] = useState<ThemeName>(getStoredTheme);
   const [mode, setMode] = useState<Mode>(getStoredMode);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => getToken() !== null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authError, setAuthError] = useState('');
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
-  const [chatMessages, setChatMessages] = useState<Message[]>(initialChat);
-  const [askMessages, setAskMessages] = useState<Message[]>(initialAsk);
-  const [chatInput, setChatInput] = useState('');
-  const [askInput, setAskInput] = useState('');
-  const [chatSeconds, setChatSeconds] = useState(30);
-  const [askSeconds, setAskSeconds] = useState(30);
   const touchStart = useRef<number | null>(null);
   const live = useLiveMatch();
   const game = usePredictions(live.balls, live.totalOvers, isAuthenticated);
+  const talk = useConversations(live.chats, isAuthenticated);
 
   useEffect(() => {
     window.localStorage.setItem('krikbuzz-theme', theme);
     window.localStorage.setItem('krikbuzz-mode', mode);
   }, [theme, mode]);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setChatSeconds((current) => (current === 0 ? 30 : current - 1));
-      setAskSeconds((current) => (current === 0 ? 30 : current - 1));
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -98,6 +86,7 @@ function App() {
       setAuthError('Please complete every field to continue.');
       return;
     }
+    setAuthError('');
     try {
       const path = authMode === 'signup' ? '/api/auth/signup' : '/api/auth/login';
       const body = authMode === 'signup' ? { name, email, password } : { email, password };
@@ -111,33 +100,15 @@ function App() {
     }
   };
 
-  const sendMessage = (kind: ChatKind) => {
-    const input = kind === 'chat' ? chatInput.trim() : askInput.trim();
-    if (!input) return;
-    const nextMessage: Message = { role: 'you', text: `You: ${input}` };
-    if (kind === 'chat') {
-      setChatMessages((messages) => [...messages, nextMessage, { role: 'krikbuzz', text: simulatedAnswer.chat }]);
-      setChatInput('');
-      setChatSeconds(30);
-      return;
-    }
-    setAskMessages((messages) => [...messages, nextMessage, { role: 'krikbuzz', text: simulatedAnswer.ask }]);
-    setAskInput('');
-    setAskSeconds(30);
-  };
-
-  const handleComposerSubmit = (event: FormEvent<HTMLFormElement>, kind: ChatKind) => {
-    event.preventDefault();
-    sendMessage(kind);
-  };
-
   const closePanels = () => setMobilePanel(null);
+
+  const onLogin = isAuthenticated ? undefined : () => setAuthOpen(true);
 
   return (
     <div className="app-root" data-theme={theme} data-mode={mode}>
       <div className="dashboard-shell">
         <aside className="left-column">
-          <LeaderboardPredictionCard game={game} />
+          <LeaderboardPredictionCard game={game} onLogin={onLogin}/>
         </aside>
 
         <main className="center-column">
@@ -155,13 +126,13 @@ function App() {
             }}
           />
           <div className="mobile-leaderboard-slot">
-            <LeaderboardPredictionCard game={game} mobile onExpand={() => setMobilePanel('leaderboard')} />
+            <LeaderboardPredictionCard game={game} onLogin={onLogin} mobile onExpand={() => setMobilePanel('leaderboard')} />
           </div>
         </main>
 
         <aside className="right-column">
-          <ConversationCard kind="chat" messages={chatMessages} value={chatInput} seconds={chatSeconds} onChange={setChatInput} onSubmit={handleComposerSubmit} onExpand={() => setMobilePanel('chat')} />
-          <ConversationCard kind="ask" messages={askMessages} value={askInput} seconds={askSeconds} onChange={setAskInput} onSubmit={handleComposerSubmit} onExpand={() => setMobilePanel('ask')} />
+          <ConversationCard kind="chat" onLogin={onLogin} quota={talk.chatQuota} messages={talk.chatMessages} value={talk.chatInput} onChange={talk.setChatInput} onSubmit={talk.onSubmit} onExpand={() => setMobilePanel('chat')} />
+          <ConversationCard kind="ask" onLogin={onLogin} messages={talk.askMessages} value={talk.askInput} onChange={talk.setAskInput} onSubmit={talk.onSubmit} onExpand={() => setMobilePanel('ask')} />
         </aside>
       </div>
 
@@ -170,8 +141,8 @@ function App() {
       {mobilePanel && (
         <MobilePanelModal onClose={closePanels}>
           {mobilePanel === 'leaderboard' && <LeaderboardPredictionCard game={game} expanded/>}
-          {mobilePanel === 'chat' && <ConversationCard kind="chat" messages={chatMessages} value={chatInput} seconds={chatSeconds} onChange={setChatInput} onSubmit={handleComposerSubmit} expanded />}
-          {mobilePanel === 'ask' && <ConversationCard kind="ask" messages={askMessages} value={askInput} seconds={askSeconds} onChange={setAskInput} onSubmit={handleComposerSubmit} expanded />}
+          {mobilePanel === 'chat' && <ConversationCard kind="chat" quota={talk.chatQuota} messages={talk.chatMessages} value={talk.chatInput} onChange={talk.setChatInput} onSubmit={talk.onSubmit} expanded />}
+          {mobilePanel === 'ask' && <ConversationCard kind="ask" messages={talk.askMessages} value={talk.askInput} onChange={talk.setAskInput} onSubmit={talk.onSubmit} expanded />}
         </MobilePanelModal>
       )}
     </div>

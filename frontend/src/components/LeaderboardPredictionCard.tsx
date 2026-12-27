@@ -1,14 +1,16 @@
 import { Maximize2, Sparkles, Trophy } from 'lucide-react';
 import { usePredictions } from '@/hooks/usePredictions';
+import { LoginGate } from './LoginGate';
 
 type LeaderboardPredictionCardProps = {
   game: ReturnType<typeof usePredictions>
   mobile?: boolean;
   expanded?: boolean;
   onExpand?: () => void;
+  onLogin?: () => void;
 };
 
-export function LeaderboardPredictionCard({ game, mobile = false, expanded = false, onExpand }: LeaderboardPredictionCardProps) {
+export function LeaderboardPredictionCard({ game, mobile = false, expanded = false, onExpand, onLogin }: LeaderboardPredictionCardProps) {
  
   const showRankings = !mobile || expanded;
   const { players, me, picked, message, progress, locked, predict } = game;
@@ -45,6 +47,7 @@ export function LeaderboardPredictionCard({ game, mobile = false, expanded = fal
           ))}
         </div>
       </div>
+      {onLogin && <LoginGate text="Log in to Predict" onClick={onLogin} />}
     </section>
   );
 }

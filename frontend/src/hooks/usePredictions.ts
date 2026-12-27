@@ -38,7 +38,7 @@ export function usePredictions(balls: Ball[], totalOvers: number, isAuthenticate
   useEffect(() => setMessage(''), [key]);
 
   const predict = async (bucket: string) => {
-    if (!isAuthenticated) return setMessage('Log in to predict');
+    if (!isAuthenticated) return;
     if (!next) return;
     try {
       await api('/api/matches/demo/predictions', { ...next, bucket });
